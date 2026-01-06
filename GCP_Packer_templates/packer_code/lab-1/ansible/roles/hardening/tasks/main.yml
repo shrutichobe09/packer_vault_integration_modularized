@@ -1,0 +1,72 @@
+# SSH HARDENING
+- name: Disable root SSH login
+  lineinfile:
+    path: /etc/ssh/sshd_config
+    regexp: "^PermitRootLogin"
+    line: "PermitRootLogin no"
+
+- name: Disable password authentication
+  lineinfile:
+    path: /etc/ssh/sshd_config
+    regexp: "^PasswordAuthentication"
+    line: "PasswordAuthentication no"
+
+- name: Enable public key authentication
+  lineinfile:
+    path: /etc/ssh/sshd_config
+    regexp: "^PubkeyAuthentication"
+    line: "PubkeyAuthentication yes"
+
+
+# CREATE RESTRICTED USERS
+- name: Create restricted users
+  user:
+    name: "{{ item }}"
+    shell: /bin/bash
+    create_home: yes
+    groups: ""
+    append: no
+  loop:
+    - appuser1
+    - appuser2
+
+
+# REMOVE SUDO ACCESS FOR USERS
+- name: Ensure restricted users are NOT in sudo group
+  command: "deluser {{ item }} sudo"
+  ignore_errors: true
+  loop:
+    - appuser1
+    - appuser2
+
+
+# BLOCK su ACCESS (PAM LEVEL)
+# Only users in sudo group can su
+- name: Restrict su command to sudo users only
+  lineinfile:
+    path: /etc/pam.d/su
+    regexp: "^#?auth\\s+required\\s+pam_wheel.so"
+    line: "auth required pam_wheel.so use_uid"
+
+# EXTRA SAFETY: NO SUDO FOR USERS
+- name: Explicitly deny sudo for restricted users
+  copy:
+    dest: "/etc/sudoers.d/{{ item }}"
+    content: |
+      {{ item }} ALL=(ALL) !ALL
+    owner: root
+    group: root
+    mode: "0440"
+  loop:
+    - appuser1
+    - appuser2
+
+# LOCK ROOT ACCOUNT 
+- name: Lock root account
+  command: passwd -l root
+
+# RESTART SSH
+- name: Restart SSH
+  service:
+    name: ssh
+    state: restarted

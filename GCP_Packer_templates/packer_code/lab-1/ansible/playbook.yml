@@ -1,0 +1,7 @@
+- name: Harden Ubuntu Image
+  hosts: all
+  become: true
+  gather_facts: true
+
+  roles:
+    - hardening
